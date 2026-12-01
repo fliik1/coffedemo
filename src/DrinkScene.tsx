@@ -1,0 +1,64 @@
+import { Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { useReducedMotion, useSpring, type MotionValue } from 'motion/react';
+import * as THREE from 'three';
+import { MotionPaused, MotionPreview } from './motion-context';
+type Drink = 'cappuccino' | 'latte' | 'matcha';
+function Particles({kind, active, reduced, progress}: {kind: Drink; active: boolean; reduced: boolean; progress?: MotionValue<number>}) {
+ const points = useRef<THREE.Points>(null!);
+ const positions = useMemo(() => { const data = new Float32Array(54 * 3); for (let i=0;i<54;i++) { const angle=i*2.399; const radius=.12+(i%9)*.075; data[i*3]=Math.cos(angle)*radius; data[i*3+1]=.72+(i%13)*.045; data[i*3+2]=Math.sin(angle)*radius; } return data; }, []);
+ useFrame(({clock}) => {
+  if (!points.current || reduced) return;
+  const t=clock.elapsedTime;
+  const attribute=points.current.geometry.attributes.position as THREE.BufferAttribute;
+  const amount=active ? 1 : kind==='matcha' ? .65 : progress ? .25+Math.min(1,progress.get()*5) : 0;
+  points.current.visible=amount>.02;
+  for(let i=0;i<54;i++){
+   const angle=i*2.399; const phase=(t*.24+i*.071)%1;
+   const matcha=kind==='matcha';
+   const radius=matcha ? (active ? .2+phase*.75 : (.1+(i%9)*.06)*(1-phase)) : .12+(i%9)*.075+phase*.16;
+   const y=matcha ? (active ? .71+Math.sin(phase*Math.PI)*.65 : .69+(1-phase)*.75) : .72+phase*1.55;
+   attribute.setXYZ(i,Math.cos(angle+t*.25)*radius,y,Math.sin(angle+t*.25)*radius);
+  }
+  attribute.needsUpdate=true; (points.current.material as THREE.PointsMaterial).opacity=amount*.48;
+ });
+ return <points ref={points} visible={false}><bufferGeometry><bufferAttribute attach="attributes-position" args={[positions,3]}/></bufferGeometry><pointsMaterial color={kind==='matcha'?'#d3e2be':'#fff3df'} size={kind==='matcha'?.055:.085} transparent depthWrite={false} opacity={.4}/></points>;
+}
+function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, progress}: {kind?:Drink; active?:boolean; reduced?:boolean; mobile?:boolean; progress?:MotionValue<number>}) {
+ const stream=useRef<THREE.Mesh>(null!); const group=useRef<THREE.Group>(null!); const foam=useRef<THREE.Mesh>(null!); const material=useRef<THREE.ShaderMaterial>(null!);
+ const engagement=useSpring(0,{stiffness:110,damping:24});
+ const liquidResponse=useSpring(0,{stiffness:70,damping:18});
+ useEffect(()=>{engagement.set(active && !reduced?1:0);liquidResponse.set(active && !reduced?1:0);},[active,reduced,engagement,liquidResponse]);
+ const ceramic=kind==='matcha'?'#adc19b':kind==='latte'?'#d9b795':'#eee0ca';
+ const profile=useMemo(()=>[
+  new THREE.Vector2(.03,-.74),new THREE.Vector2(.55,-.74),new THREE.Vector2(.66,-.68),
+  new THREE.Vector2(.78,-.47),new THREE.Vector2(.94,.05),new THREE.Vector2(1.02,.58),
+  new THREE.Vector2(1.025,.73),new THREE.Vector2(.99,.77),new THREE.Vector2(.94,.74),
+  new THREE.Vector2(.93,.57),new THREE.Vector2(.85,.08),new THREE.Vector2(.65,-.53),
+  new THREE.Vector2(.52,-.61),new THREE.Vector2(.03,-.61)
+ ],[]);
+ const uniforms=useMemo(()=>({uTime:{value:0},uColor:{value:new THREE.Color(kind==='matcha'?'#78965f':kind==='latte'?'#d1a878':'#bd8a5e')},uMotion:{value:reduced?0:1}}),[kind,reduced]);
+ useFrame((state,delta)=>{
+  if(!group.current || reduced)return;
+  const t=state.clock.elapsedTime, lift=engagement.get(), fluid=liquidResponse.get();
+  if(stream.current){const p=progress?.get() ?? 0; stream.current.visible=p>.005 && p<.18; stream.current.scale.x=stream.current.scale.z=Math.sin(Math.min(1,p/.18)*Math.PI);}
+  group.current.position.y=lift*(mobile?.035:.12);
+  group.current.scale.setScalar(1+lift*.035);
+  group.current.rotation.y=THREE.MathUtils.damp(group.current.rotation.y,-.2+(mobile?0:state.pointer.x*.16)+lift*.12,4,delta);
+  group.current.rotation.x=THREE.MathUtils.damp(group.current.rotation.x,.12+(mobile?0:-state.pointer.y*.07)-lift*.045,4,delta);
+  if(foam.current){foam.current.position.y=.69+Math.sin(t*2)*.006*fluid;foam.current.rotation.x=-Math.PI/2+Math.sin(t*1.8)*.018*fluid;foam.current.rotation.z=Math.sin(t*1.3)*.025*fluid;}
+  if(material.current){material.current.uniforms.uTime.value=t;material.current.uniforms.uMotion.value=.15+fluid*.85;}
+ });
+ return <group ref={group} rotation={[.16,-.35,0]}>
+  {progress && !reduced && !mobile && <mesh ref={stream} position={[0,1.7,0]} visible={false}><cylinderGeometry args={[.035,.055,2,16]}/><meshStandardMaterial color="#f2dfbe" roughness={.3}/></mesh>}
+  <mesh position={[0,-.83,0]} scale={[1,.085,1]}><sphereGeometry args={[1.48,mobile?32:64,16]}/><meshPhysicalMaterial color={ceramic} roughness={.24} clearcoat={.45}/></mesh>
+  <mesh position={[0,-.75,0]} rotation={[-Math.PI/2,0,0]}><torusGeometry args={[1.32,.035,12,64]}/><meshPhysicalMaterial color={ceramic} roughness={.25} clearcoat={.4}/></mesh>
+  <mesh><latheGeometry args={[profile,mobile?32:80]}/><meshPhysicalMaterial color={ceramic} roughness={.24} clearcoat={.6} clearcoatRoughness={.22} side={THREE.DoubleSide}/></mesh>
+  <mesh ref={foam} position={[0,.69,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.89,48,8]}/><shaderMaterial ref={material} uniforms={uniforms} vertexShader={`varying vec2 vUv; uniform float uTime; uniform float uMotion; void main(){vUv=uv; vec3 p=position; p.z += sin(length(position.xy)*15.0-uTime*2.0)*0.012*uMotion; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`} fragmentShader={`varying vec2 vUv; uniform float uTime; uniform vec3 uColor; uniform float uMotion; void main(){vec2 p=vUv-.5; float wave=sin(length(p)*40.0-uTime*2.0)*.025*uMotion; float art=0.0; ${kind==='latte' ? 'p*=3.2; float q=p.x*p.x+p.y*p.y-0.32; float heart=q*q*q-p.x*p.x*p.y*p.y*p.y; art=1.0-smoothstep(-0.002,0.002,heart); art*=0.85+0.15*sin(uTime*2.0)*uMotion;' : 'art=0.0;'} gl_FragColor=vec4(mix(uColor+wave,vec3(0.98,0.91,0.79),art),1.0);}`}/></mesh>
+  <mesh position={[0,.698,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.73,.78,48]}/><meshStandardMaterial color="#f6e8d4"/></mesh>
+  {kind==='cappuccino' && [0,1,2].map((n)=><mesh key={n} position={[0,.704,.3-n*.23]} rotation={[-Math.PI/2,0,0]} scale={[1,.65,1]}><circleGeometry args={[.23-n*.035,24]}/><meshStandardMaterial color="#f5e6d1"/></mesh>)}
+  <mesh position={[1.02,.02,0]} rotation={[0,0,-Math.PI/2]} scale={[1,.85,1]}><torusGeometry args={[.46,.105,mobile?12:24,48,Math.PI]}/><meshPhysicalMaterial color={ceramic} roughness={.24} clearcoat={.6}/></mesh>
+  {!mobile && !reduced && <Particles kind={kind} active={active} reduced={reduced} progress={progress}/>}
+ </group>
+}
+ export default function Scene({kind='cappuccino', active=false, hero=false, progress}: {kind?:Drink;active?:boolean;hero?:boolean;progress?:MotionValue<number>}) { const systemReduced=useReducedMotion(); const paused=useContext(MotionPaused); const preview=useContext(MotionPreview); const reduced=(!!systemReduced && !preview) || paused; const [settling,setSettling]=useState(false); useEffect(()=>{setSettling(true); const timer=setTimeout(()=>setSettling(false),1000); return ()=>clearTimeout(timer);},[active]); const [mobile,setMobile]=useState(false); useEffect(()=>{const q=window.matchMedia('(max-width: 800px)'); const update=()=>setMobile(q.matches); update(); q.addEventListener('change',update); return ()=>q.removeEventListener('change',update);},[]); return <Canvas dpr={[1,mobile?1:1.5]} frameloop={reduced || (!hero && !active && !settling)?'demand':'always'} camera={{position:[0,3.8,6.6],fov:35}} gl={{alpha:true,antialias:!mobile}} aria-hidden="true"><ambientLight intensity={1.6}/><directionalLight position={[3,7,5]} intensity={3}/><Suspense fallback={null}><Cup kind={kind} active={active} reduced={reduced} mobile={mobile} progress={progress}/></Suspense>{hero && <ambientLight intensity={.4}/>}</Canvas> }
