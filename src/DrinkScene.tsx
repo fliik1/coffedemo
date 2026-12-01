@@ -92,7 +92,7 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
   group.current.rotation.y=THREE.MathUtils.damp(group.current.rotation.y,-.2+pointerYaw+lift*.045,5.5,delta);
   group.current.rotation.x=THREE.MathUtils.damp(group.current.rotation.x,.12+pointerPitch-lift*.025,5.5,delta);
   if(foam.current){foam.current.position.y=.69+Math.sin(t*2)*.006*fluid;foam.current.rotation.x=-Math.PI/2+Math.sin(t*1.8)*.018*fluid;foam.current.rotation.z=Math.sin(t*1.3)*.025*fluid;}
-  if(material.current){material.current.uniforms.uTime.value=t;material.current.uniforms.uMotion.value=.15+fluid*.85;}
+  if(material.current){material.current.uniforms.uTime.value=t;material.current.uniforms.uMotion.value=fluid;}
  });
  return <group ref={group} rotation={[.16,-.35,0]}>
   {progress && !reduced && <>
