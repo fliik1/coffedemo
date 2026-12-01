@@ -51,18 +51,21 @@ function DrinkCard({drink, index}: {drink: typeof drinks[number]; index: number}
   return <Reveal delay={index * .055}>
     <motion.article className={'drink drink-' + drink.id} initial={false}
       animate={{ y: active ? -5 : 0, scale: active ? 1.012 : 1,
-        boxShadow: engaged ? '0 14px 28px rgba(20,12,8,.22)' : '0 0px 0px rgba(20,12,8,0)' }}
-      transition={{...transition, boxShadow: { duration: .22 }}}
+        boxShadow: active ? (drink.id === 'matcha'
+          ? '0 0 0 1px rgba(232,190,126,.38), 0 0 26px rgba(198,139,89,.3), 0 16px 34px rgba(20,12,8,.28), inset 0 0 24px rgba(255,230,195,.12)'
+          : '0 0 0 1px rgba(255,220,180,.34), 0 0 28px rgba(198,139,89,.38), 0 16px 34px rgba(20,12,8,.3), inset 0 0 26px rgba(255,226,190,.13)')
+          : '0 0 0 0 rgba(198,139,89,0), 0 0 0 rgba(198,139,89,0), 0 0 0 rgba(20,12,8,0), inset 0 0 0 rgba(255,226,190,0)' }}
+      transition={{...transition, boxShadow: { duration: still ? 0 : .38, ease: motionTheme.ease }}}
       onHoverStart={()=>setHovered(true)} onHoverEnd={()=>setHovered(false)}
       onFocus={e=>setFocused(e.target.matches(':focus-visible'))}
       onBlur={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);}}>
       <motion.div className="drink-light" aria-hidden="true"
-        initial={false} animate={{ opacity: engaged ? 1 : 0 }}
-        transition={{ duration: .25 }}/>
+        initial={false} animate={{ opacity: active ? 1 : 0, scale: active ? 1 : .96 }}
+        transition={{ duration: still ? 0 : .38, ease: motionTheme.ease }}/>
       <div className="drink-top"><span>{drink.num} / НАПИТКИ</span>
         <motion.a className="drink-order" href="#visit" aria-label={'За ' + drink.name + ' в кофейню'}
           animate={{backgroundColor: engaged ? '#e8d8c3' : '#00000000', color: engaged ? '#2e211a' : '#f7f1e8'}}
-          whileTap={{scale: still ? 1 : .97}}
+          whileTap={{scale: still ? 1 : .96, transition:{duration:still?0:.12}}}
           transition={{duration: still ? 0 : .18}}>В кофейню <ArrowUpRight size={16}/></motion.a>
       </div>
       <motion.div className="drink-scene" animate={{scale: active ? 1.018 : 1, y: active ? -3 : 0, rotate: active ? -.6 : 0}} transition={transition}>
