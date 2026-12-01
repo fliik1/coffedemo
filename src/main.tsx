@@ -41,7 +41,8 @@ const drinks:{id:Drink;name:string;desc:string;num:string}[]=[{id:'cappuccino',n
 function DrinkCard({drink, index}: {drink: typeof drinks[number]; index: number}) {
   const preference = useReducedMotion();
   const paused = useContext(MotionPaused);
-  const still = !!preference || paused;
+  const preview = useContext(MotionPreview);
+  const still = (!!preference && !preview) || paused;
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const engaged = hovered || focused;
