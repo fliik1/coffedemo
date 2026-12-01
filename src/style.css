@@ -44,5 +44,12 @@ html{scroll-padding-top:24px;scrollbar-color:#c68b59 #2e211a}
 @media(max-width:560px){.motion-preview{right:16px;bottom:72px}.motion-toggle{right:16px}}
 .drink,.drink:hover{transition:none;transform:none}
 .drink-top{align-items:center}
+.drink{isolation:isolate}
+.drink-light{position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(130deg,#fff1dc12,transparent 58%);box-shadow:inset 0 1px 0 #fff1dc22}
+.drink-top,.drink-info{position:relative;z-index:1}
+.drink .drink-info{position:absolute}
+.drink-order:focus-visible{outline:2px solid #f7f1e8;outline-offset:3px}
+.drink:has(.drink-order:focus-visible){outline:2px solid #e8d8c3;outline-offset:3px}
+.drinks>div{min-width:0}
 .drink-order{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:22px;position:relative;z-index:1}
 @media(min-width:801px){.nav.open{display:none}}

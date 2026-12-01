@@ -39,26 +39,35 @@ function Reveal({ children, className = '', delay = 0 }: { children: ReactNode; 
 }
 const drinks:{id:Drink;name:string;desc:string;num:string}[]=[{id:'cappuccino',name:'Капучино',desc:'Эспрессо, молоко и нежная пенка',num:'01'},{id:'latte',name:'Латте',desc:'Мягкий кофе с молочным характером',num:'02'},{id:'matcha',name:'Матча латте',desc:'Зелёный чай и молоко на выбор',num:'03'}];
 function DrinkCard({drink, index}: {drink: typeof drinks[number]; index: number}) {
-  const still = useStill();
+  const preference = useReducedMotion();
+  const paused = useContext(MotionPaused);
+  const still = !!preference || paused;
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const active = !still && (hovered || focused);
+  const engaged = hovered || focused;
+  const active = !still && engaged;
+  const transition = { type: 'spring' as const, stiffness: 230, damping: 28 };
   return <Reveal delay={index * .055}>
     <motion.article className={'drink drink-' + drink.id} initial={false}
-      animate={{ y: active ? -4 : 0, scale: active ? 1.012 : 1,
-        boxShadow: active ? '0 12px 24px rgba(20,12,8,.28)' : '0 0px 0px rgba(20,12,8,0)' }}
-      transition={{duration: still ? 0 : .22}}
+      animate={{ y: active ? -5 : 0, scale: active ? 1.012 : 1,
+        boxShadow: engaged ? '0 14px 28px rgba(20,12,8,.22)' : '0 0px 0px rgba(20,12,8,0)' }}
+      transition={{...transition, boxShadow: { duration: .22 }}}
       onHoverStart={()=>setHovered(true)} onHoverEnd={()=>setHovered(false)}
-      onFocus={e=>setFocused(e.target.matches(':focus-visible'))} onBlur={()=>setFocused(false)}>
+      onFocus={e=>setFocused(e.target.matches(':focus-visible'))}
+      onBlur={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);}}>
+      <motion.div className="drink-light" aria-hidden="true"
+        initial={false} animate={{ opacity: engaged ? 1 : 0 }}
+        transition={{ duration: .25 }}/>
       <div className="drink-top"><span>{drink.num} / НАПИТКИ</span>
         <motion.a className="drink-order" href="#visit" aria-label={'За ' + drink.name + ' в кофейню'}
-          animate={{backgroundColor: active ? '#e8d8c3' : '#00000000', color: active ? '#2e211a' : '#f7f1e8'}}
+          animate={{backgroundColor: engaged ? '#e8d8c3' : '#00000000', color: engaged ? '#2e211a' : '#f7f1e8'}}
+          whileTap={{scale: still ? 1 : .97}}
           transition={{duration: still ? 0 : .18}}>В кофейню <ArrowUpRight size={16}/></motion.a>
       </div>
-      <motion.div className="drink-scene" animate={{scale: active ? 1.025 : 1}} transition={{duration: still ? 0 : .24}}>
-        <Suspense fallback={<span className="loading-scene">Готовим напиток…</span>}><Scene kind={drink.id} active={active}/></Suspense>
+      <motion.div className="drink-scene" animate={{scale: active ? 1.018 : 1, y: active ? -3 : 0, rotate: active ? -.6 : 0}} transition={transition}>
+        <Suspense fallback={<span className="loading-scene">Готовим напиток…</span>}><Scene kind={drink.id}/></Suspense>
       </motion.div>
-      <div className="drink-info"><h3>{drink.name}</h3><p>{drink.desc}</p></div>
+      <div className="drink-info"><motion.h3 animate={{y:active?-2:0}} transition={transition}>{drink.name}</motion.h3><p>{drink.desc}</p></div>
     </motion.article>
   </Reveal>;
 }
