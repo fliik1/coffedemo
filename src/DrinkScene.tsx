@@ -1,7 +1,7 @@
 import { Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows } from '@react-three/drei';
-import { useReducedMotion, useSpring, type MotionValue } from 'motion/react';
+import { animate, useMotionValue, useReducedMotion, useSpring, type MotionValue } from 'motion/react';
 import * as THREE from 'three';
 import { MotionPaused, MotionPreview } from './motion-context';
 type Drink = 'cappuccino' | 'latte' | 'matcha';
@@ -27,6 +27,23 @@ function Particles({kind, active, reduced, progress}: {kind: Drink; active: bool
 }
 function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, progress}: {kind?:Drink; active?:boolean; reduced?:boolean; mobile?:boolean; progress?:MotionValue<number>}) {
  const stream=useRef<THREE.Mesh>(null!); const group=useRef<THREE.Group>(null!); const foam=useRef<THREE.Mesh>(null!); const material=useRef<THREE.ShaderMaterial>(null!);
+ const pitcher = useRef<THREE.Group>(null!);
+ const surface = useRef<THREE.Group>(null!);
+ const splash = useRef<THREE.Group>(null!);
+ const pour = useMotionValue(0);
+ const canvas = useThree(state => state.gl.domElement);
+ useEffect(() => {
+   if (!progress || reduced) return;
+   pour.set(0);
+   let playback: { stop(): void } | undefined;
+   const observer = new IntersectionObserver(([entry]) => {
+     if (!entry.isIntersecting) return;
+     observer.disconnect();
+     playback = animate(pour, 1, { duration: 4.2, ease: 'linear' });
+   }, { threshold: .2 });
+   observer.observe(canvas);
+   return () => { observer.disconnect(); playback?.stop(); };
+ }, [canvas, progress, reduced, pour]);
  const engagement=useSpring(0,{stiffness:110,damping:24});
  const liquidResponse=useSpring(0,{stiffness:70,damping:18});
  useEffect(()=>{engagement.set(active && !reduced?1:0);liquidResponse.set(active && !reduced?1:0);},[active,reduced,engagement,liquidResponse]);
@@ -43,7 +60,29 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
  useFrame((state,delta)=>{
   if(!group.current || reduced)return;
   const t=state.clock.elapsedTime, lift=engagement.get(), fluid=liquidResponse.get();
-  if(stream.current){const p=progress?.get() ?? 0; stream.current.visible=p>.005 && p<.18; stream.current.scale.x=stream.current.scale.z=Math.sin(Math.min(1,p/.18)*Math.PI);}
+  if (progress && pitcher.current && stream.current && surface.current) {
+    const p = pour.get();
+    const smooth = THREE.MathUtils.smoothstep;
+    const fill = smooth(p, .16, .74);
+    const flow = smooth(p, .11, .23) * (1 - smooth(p, .67, .78));
+    const level = -.29 * (1 - fill);
+    surface.current.position.y = level;
+    surface.current.rotation.z = .012 * Math.sin(p * 64) * (flow + (1-smooth(p,.78,1))*smooth(p,.74,.78));
+    pitcher.current.rotation.z = -.1 - .9 * smooth(p,0,.18) + .9 * smooth(p,.75,1);
+    const length = 1.48 - (.69 + level);
+    stream.current.visible = flow > .001;
+    stream.current.scale.set(flow, length, flow);
+    stream.current.position.set(.13, 1.48-length/2, 0);
+    if (splash.current) {
+      splash.current.visible = flow > .02;
+      splash.current.children.forEach((drop, index) => {
+        const phase = (p * 7 + index * .31) % 1;
+        const radius = phase * .19;
+        drop.position.set(.13+Math.cos(index*2.4)*radius,.69+level+4*phase*(1-phase)*.11,Math.sin(index*2.4)*radius);
+        drop.scale.setScalar(flow * Math.sin(phase*Math.PI));
+      });
+    }
+  }
   group.current.position.y=lift*(mobile?.035:.12);
   group.current.scale.setScalar(1+lift*.035);
   group.current.rotation.y=THREE.MathUtils.damp(group.current.rotation.y,-.2+(mobile?0:state.pointer.x*.16)+lift*.12,4,delta);
@@ -52,15 +91,25 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
   if(material.current){material.current.uniforms.uTime.value=t;material.current.uniforms.uMotion.value=.15+fluid*.85;}
  });
  return <group ref={group} rotation={[.16,-.35,0]}>
-  {progress && !reduced && !mobile && <mesh ref={stream} position={[0,1.7,0]} visible={false}><cylinderGeometry args={[.035,.055,2,16]}/><meshStandardMaterial color="#f2dfbe" roughness={.3}/></mesh>}
+  {progress && !reduced && <>
+    <group ref={pitcher} position={[.13,1.48,0]}>
+      <mesh position={[-.26,-.25,0]}><cylinderGeometry args={[.27,.20,.5,24,1,true]}/><meshStandardMaterial color="#bda997" roughness={.3} metalness={.32} side={THREE.DoubleSide}/></mesh>
+      <mesh position={[-.26,-.04,0]}><cylinderGeometry args={[.25,.25,.015,24]}/><meshStandardMaterial color="#fff1d9"/></mesh>
+      <mesh position={[-.52,-.23,0]} scale={[1,1.28,1]}><torusGeometry args={[.13,.027,8,24]}/><meshStandardMaterial color="#bda997"/></mesh>
+    </group>
+    <mesh ref={stream} visible={false}><cylinderGeometry args={[.032,.021,1,10]}/><meshStandardMaterial color="#fff2dc" roughness={.31}/></mesh>
+    {!mobile && <group ref={splash}>{[0,1,2,3].map(i=><mesh key={i}><sphereGeometry args={[.023,8,6]}/><meshStandardMaterial color="#fff1db"/></mesh>)}</group>}
+  </>}
   <mesh position={[0,-.83,0]} scale={[1,.085,1]} castShadow receiveShadow><sphereGeometry args={[1.48,mobile?32:64,16]}/><meshPhysicalMaterial color={ceramic} roughness={.19} metalness={.02} clearcoat={.72} clearcoatRoughness={.16}/></mesh>
   <mesh position={[0,-.75,0]} rotation={[-Math.PI/2,0,0]} castShadow><torusGeometry args={[1.32,.035,12,64]}/><meshPhysicalMaterial color={ceramic} roughness={.2} clearcoat={.68} clearcoatRoughness={.18}/></mesh>
   <mesh castShadow receiveShadow><latheGeometry args={[profile,mobile?32:80]}/><meshPhysicalMaterial color={ceramic} roughness={.19} metalness={.02} clearcoat={.78} clearcoatRoughness={.15} side={THREE.DoubleSide}/></mesh>
+  <group ref={surface} key={String(reduced)}>
   <mesh position={[0,.635,0]} receiveShadow><cylinderGeometry args={[.86,.86,.06,mobile?32:64]}/><meshStandardMaterial color={liquid} roughness={.24} metalness={.02}/></mesh>
   <mesh position={[0,.687,0]} rotation={[-Math.PI/2,0,0]}><torusGeometry args={[.91,.026,10,64]}/><meshPhysicalMaterial color={ceramic} roughness={.2} clearcoat={.7} clearcoatRoughness={.18}/></mesh>
-  <mesh ref={foam} position={[0,.69,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.89,48,8]}/><shaderMaterial ref={material} uniforms={uniforms} vertexShader={`varying vec2 vUv; uniform float uTime; uniform float uMotion; void main(){vUv=uv; vec3 p=position; p.z += sin(length(position.xy)*15.0-uTime*2.0)*0.012*uMotion; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`} fragmentShader={`varying vec2 vUv; uniform float uTime; uniform vec3 uColor; uniform float uMotion; void main(){vec2 p=vUv-.5; float wave=sin(length(p)*40.0-uTime*2.0)*.025*uMotion; float art=0.0; ${kind==='latte' ? 'p*=3.2; float q=p.x*p.x+p.y*p.y-0.32; float heart=q*q*q-p.x*p.x*p.y*p.y*p.y; art=1.0-smoothstep(-0.002,0.002,heart); art*=0.85+0.15*sin(uTime*2.0)*uMotion;' : 'art=0.0;'} gl_FragColor=vec4(mix(uColor+wave,vec3(0.98,0.91,0.79),art),1.0);}`}/></mesh>
+  <mesh ref={foam} position={[0,.69,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.93,48]}/><shaderMaterial ref={material} uniforms={uniforms} vertexShader={`varying vec2 vUv; uniform float uTime; uniform float uMotion; void main(){vUv=uv; vec3 p=position; p.z += sin(length(position.xy)*15.0-uTime*2.0)*0.012*uMotion; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`} fragmentShader={`varying vec2 vUv; uniform float uTime; uniform vec3 uColor; uniform float uMotion; void main(){vec2 p=vUv-.5; float wave=sin(length(p)*40.0-uTime*2.0)*.025*uMotion; float art=0.0; ${kind==='latte' ? 'p*=3.2; float q=p.x*p.x+p.y*p.y-0.32; float heart=q*q*q-p.x*p.x*p.y*p.y*p.y; art=1.0-smoothstep(-0.002,0.002,heart); art*=0.85+0.15*sin(uTime*2.0)*uMotion;' : 'art=0.0;'} gl_FragColor=vec4(mix(uColor+wave,vec3(0.98,0.91,0.79),art),1.0);}`}/></mesh>
   <mesh position={[0,.698,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.73,.78,48]}/><meshStandardMaterial color="#f6e8d4"/></mesh>
   {kind==='cappuccino' && [0,1,2].map((n)=><mesh key={n} position={[0,.704,.3-n*.23]} rotation={[-Math.PI/2,0,0]} scale={[1,.65,1]}><circleGeometry args={[.23-n*.035,24]}/><meshStandardMaterial color="#f5e6d1"/></mesh>)}
+  </group>
   <mesh position={[1.02,.02,0]} rotation={[0,0,-Math.PI/2]} scale={[1,.85,1]} castShadow><torusGeometry args={[.46,.105,mobile?12:24,48,Math.PI]}/><meshPhysicalMaterial color={ceramic} roughness={.19} metalness={.02} clearcoat={.74} clearcoatRoughness={.16}/></mesh>
   {!mobile && !reduced && <Particles kind={kind} active={active} reduced={reduced} progress={progress}/>}
  </group>

@@ -1,9 +1,9 @@
-import { Suspense, lazy, useContext, useEffect, useState } from 'react';
+import { Suspense, lazy, useContext, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { motion, MotionConfig, useReducedMotion, useScroll } from 'motion/react';
+
+import { AnimatePresence, motion, MotionConfig, useReducedMotion, useScroll } from 'motion/react';
 import { ArrowDown, ArrowUpRight, Menu, X } from 'lucide-react';
-import * as THREE from 'three';
+
 import './style.css';
 import { motionTheme } from './motion-theme';
 
@@ -20,11 +20,52 @@ function PerWordCrossfade({text, className=''}:{text:string;className?:string}) 
  return <span className={`pw-stage ${className}`}><span className="pw-fallback">{text}</span><motion.span key={text} aria-hidden="true" initial="hidden" whileInView="visible" viewport={{once:true,amount:.4}} variants={{visible:{transition:{staggerChildren:Math.min(motionTheme.wordStagger,.4/Math.max(1,text.split(' ').length-1))}}}}>{text.split(' ').map((word,i)=><motion.span className="pw-word" key={i} variants={{hidden:{opacity:0,y:18,filter:'blur(6px)'},visible:{opacity:1,y:0,filter:'blur(0px)',transition:{type:'spring',bounce:0,duration:motionTheme.slow}}}}>{word}{' '}</motion.span>)}</motion.span></span>;
 }
 function SwipeButton({firstText,secondText,href,className=''}:{firstText:string;secondText:string;href:string;className?:string}){const systemReduced=useReducedMotion(); const paused=useContext(MotionPaused); const reduced=!!systemReduced || paused;return <motion.a initial="rest" whileHover="hover" whileFocus="hover" whileTap={{scale:reduced?1:.97}} href={href} aria-label={firstText} className={`swipe ${className}`}><motion.span className="swipe-first" variants={{rest:{y:'0%'},hover:{y:reduced?'0%':'-100%',opacity:reduced?0:1}}} transition={motionTheme.swipeSpring}>{firstText}</motion.span><motion.span className="swipe-second" aria-hidden="true" variants={{rest:{y:reduced?'0%':'100%',opacity:reduced?0:1},hover:{y:'0%',opacity:1}}} transition={motionTheme.swipeSpring}>{secondText}</motion.span></motion.a>}
+function useStill() {
+  const preference = useReducedMotion();
+  const paused = useContext(MotionPaused);
+  const preview = useContext(MotionPreview);
+  return paused || (!!preference && !preview);
+}
+
+function Reveal({ children, className = '', delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
+  const still = useStill();
+  if (still) return <div className={className}>{children}</div>;
+  return <motion.div className={className} initial="hidden" whileInView="visible"
+    viewport={{ once: true, amount: .12 }} variants={{ hidden: motionTheme.reveal.hidden,
+      visible: { opacity: 1, transform: 'translateY(0px)', transition: { ...motionTheme.reveal.visible.transition, delay } } }}>
+    {children}
+  </motion.div>;
+}
 const drinks:{id:Drink;name:string;desc:string;num:string}[]=[{id:'cappuccino',name:'Капучино',desc:'Эспрессо, молоко и нежная пенка',num:'01'},{id:'latte',name:'Латте',desc:'Мягкий кофе с молочным характером',num:'02'},{id:'matcha',name:'Матча латте',desc:'Зелёный чай и молоко на выбор',num:'03'}];
-function App(){const [hover,setHover]=useState<Drink|null>(null);const [menu,setMenu]=useState(false);const {scrollYProgress}=useScroll(); return <><motion.div className="progress" style={{scaleX:scrollYProgress}}/><header className="header"><a className="logo" href="#top" aria-label="Тихий — на главную">тихий<span>●</span></a><nav className={menu?'nav open':'nav'} aria-label="Основная навигация"><a href="#menu" onClick={()=>setMenu(false)}>Меню</a><a href="#about" onClick={()=>setMenu(false)}>О нас</a><a href="#visit" onClick={()=>setMenu(false)}>Где мы</a></nav><a href="#visit" className="header-link">Заглянуть в гости <ArrowUpRight size={16}/></a><button className="menu-toggle" onClick={()=>setMenu(!menu)} aria-label={menu?'Закрыть меню':'Открыть меню'} aria-expanded={menu}>{menu?<X/>:<Menu/>}</button></header>
-<main id="top"><section className="hero"><div className="hero-copy"><div className="eyebrow"><span className="small-dot"/> КОФЕЙНЯ ДЛЯ СВОИХ</div><h1><PerWordCrossfade text="Кофе в своём"/><br/><span className="accent"><PerWordCrossfade text="темпе."/></span></h1><p>Место, где можно выдохнуть, замедлиться и просто побыть. А хороший кофе мы уже готовим.</p><div className="hero-actions"><SwipeButton href="#menu" firstText="Посмотреть меню" secondText="Выбрать напиток"/><a className="text-link" href="#about">Узнать о нас <ArrowUpRight size={17}/></a></div></div><div className="hero-visual"><div className="hero-disc"/><div className="hero-ring ring-one"/><div className="hero-ring ring-two"/><div className="scene hero-scene"><Suspense fallback={<span className="loading-scene">Готовим кофе…</span>}><Scene hero progress={scrollYProgress}/></Suspense></div><div className="visual-note"><span>ПАУЗА СО ВКУСОМ</span><strong>здесь и сейчас</strong></div><div className="side-label">ТИХИЙ / COFFEE & COMPANY</div></div><div className="hero-bottom"><span>ХОРОШИЙ ДЕНЬ НАЧИНАЕТСЯ ЗДЕСЬ</span><a href="#menu" aria-label="Перейти к меню"><ArrowDown size={18}/></a><span>ЛИСТАЙТЕ НИЖЕ</span></div></section>
-<section className="menu-section" id="menu"><div className="section-head"><div><div className="eyebrow light">НАШЕ МЕНЮ</div><h2><PerWordCrossfade text="Любимое в чашке."/></h2></div><p>Знакомые вкусы, к которым хочется возвращаться. Выбирайте то, что подходит вашему настроению.</p></div><div className="drinks">{drinks.map(d=><article className={`drink drink-${d.id}`} key={d.id} onMouseEnter={()=>setHover(d.id)} onMouseLeave={()=>setHover(null)} onFocus={()=>setHover(d.id)} onBlur={()=>setHover(null)} tabIndex={0} aria-label={`${d.name}: интерактивная 3D-модель`}><div className="drink-top"><span>{d.num} / НАПИТКИ</span><ArrowUpRight size={20}/></div><div className="drink-scene"><Suspense fallback={<span className="loading-scene">Готовим напиток…</span>}><Scene kind={d.id} active={hover===d.id}/></Suspense></div><div className="drink-info"><h3>{d.name}</h3><p>{d.desc}</p></div></article>)}</div><div className="menu-foot"><span>КОФЕ, МАТЧА И НЕМНОГО ТИШИНЫ</span><a href="#visit">ВСТРЕТИМСЯ В КОФЕЙНЕ <ArrowUpRight size={15}/></a></div></section>
-<section className="about" id="about"><div className="about-visual"><div className="about-sun">тихий<span>●</span></div><div className="about-stamp">КОФЕ • ЛЮДИ • МОМЕНТЫ</div></div><div className="about-copy"><div className="eyebrow">НЕМНОГО О НАС</div><h2><PerWordCrossfade text="У каждого дня есть свой ритм."/></h2><p>Мы любим кофе за то, что он собирает людей вместе. За разговоры без спешки, короткие встречи и длинные паузы.</p><p>Тихий — место, в котором можно найти время для себя и тех, кто рядом.</p><SwipeButton href="#visit" firstText="Найти нас" secondText="До встречи" className="dark-button"/></div></section>
+function DrinkCard({drink, index}: {drink: typeof drinks[number]; index: number}) {
+  const still = useStill();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const active = !still && (hovered || focused);
+  return <Reveal delay={index * .055}>
+    <motion.article className={'drink drink-' + drink.id} initial={false}
+      animate={{ y: active ? -4 : 0, scale: active ? 1.012 : 1,
+        boxShadow: active ? '0 12px 24px rgba(20,12,8,.28)' : '0 0px 0px rgba(20,12,8,0)' }}
+      transition={{duration: still ? 0 : .22}}
+      onHoverStart={()=>setHovered(true)} onHoverEnd={()=>setHovered(false)}
+      onFocus={e=>setFocused(e.target.matches(':focus-visible'))} onBlur={()=>setFocused(false)}>
+      <div className="drink-top"><span>{drink.num} / НАПИТКИ</span>
+        <motion.a className="drink-order" href="#visit" aria-label={'За ' + drink.name + ' в кофейню'}
+          animate={{backgroundColor: active ? '#e8d8c3' : '#00000000', color: active ? '#2e211a' : '#f7f1e8'}}
+          transition={{duration: still ? 0 : .18}}>В кофейню <ArrowUpRight size={16}/></motion.a>
+      </div>
+      <motion.div className="drink-scene" animate={{scale: active ? 1.025 : 1}} transition={{duration: still ? 0 : .24}}>
+        <Suspense fallback={<span className="loading-scene">Готовим напиток…</span>}><Scene kind={drink.id} active={active}/></Suspense>
+      </motion.div>
+      <div className="drink-info"><h3>{drink.name}</h3><p>{drink.desc}</p></div>
+    </motion.article>
+  </Reveal>;
+}
+
+function App(){const still=useStill();const [menu,setMenu]=useState(false);const {scrollYProgress}=useScroll(); return <><motion.div className="progress" style={{scaleX:scrollYProgress}}/><header className="header"><a className="logo" href="#top" aria-label="Тихий — на главную">тихий<span>●</span></a><nav className="nav desktop-nav" aria-label="Основная навигация"><a href="#menu">Меню</a><a href="#about">О нас</a><a href="#visit">Где мы</a></nav><AnimatePresence initial={false}>{menu&&<motion.nav className="nav open" aria-label="Основная навигация" initial={{opacity:0,transform:'translateY(-8px)'}} animate={{opacity:1,transform:'translateY(0px)'}} exit={{opacity:0,transform:'translateY(-8px)'}} transition={{duration:still?0:.18,ease:[.23,1,.32,1]}}><a href="#menu" onClick={()=>setMenu(false)}>Меню</a><a href="#about" onClick={()=>setMenu(false)}>О нас</a><a href="#visit" onClick={()=>setMenu(false)}>Где мы</a></motion.nav>}</AnimatePresence><a href="#visit" className="header-link">Заглянуть в гости <ArrowUpRight size={16}/></a><button className="menu-toggle" onClick={()=>setMenu(!menu)} aria-label={menu?'Закрыть меню':'Открыть меню'} aria-expanded={menu}>{menu?<X/>:<Menu/>}</button></header>
+<main id="top"><section className="hero"><div className="hero-copy"><div className="eyebrow"><span className="small-dot"/> КОФЕЙНЯ ДЛЯ СВОИХ</div><h1><PerWordCrossfade text="Кофе в своём"/><br/><span className="accent"><PerWordCrossfade text="темпе."/></span></h1><p>Место, где можно выдохнуть, замедлиться и просто побыть. А хороший кофе мы уже готовим.</p><div className="hero-actions"><SwipeButton href="#menu" firstText="Посмотреть меню" secondText="Выбрать напиток"/><a className="text-link" href="#about">Узнать о нас <ArrowUpRight size={17}/></a></div></div><Reveal className="hero-visual"><div className="hero-disc"/><div className="hero-ring ring-one"/><div className="hero-ring ring-two"/><div className="scene hero-scene"><Suspense fallback={<span className="loading-scene">Готовим кофе…</span>}><Scene hero progress={scrollYProgress}/></Suspense></div><div className="visual-note"><span>ПАУЗА СО ВКУСОМ</span><strong>здесь и сейчас</strong></div><div className="side-label">ТИХИЙ / COFFEE & COMPANY</div></Reveal><div className="hero-bottom"><span>ХОРОШИЙ ДЕНЬ НАЧИНАЕТСЯ ЗДЕСЬ</span><a href="#menu" aria-label="Перейти к меню"><ArrowDown size={18}/></a><span>ЛИСТАЙТЕ НИЖЕ</span></div></section>
+<section className="menu-section" id="menu"><div className="section-head"><div><div className="eyebrow light">НАШЕ МЕНЮ</div><h2><PerWordCrossfade text="Любимое в чашке."/></h2></div><p>Знакомые вкусы, к которым хочется возвращаться. Выбирайте то, что подходит вашему настроению.</p></div><div className="drinks">{drinks.map((drink,index)=><DrinkCard key={drink.id} drink={drink} index={index}/>)}</div><div className="menu-foot"><span>КОФЕ, МАТЧА И НЕМНОГО ТИШИНЫ</span><a href="#visit">ВСТРЕТИМСЯ В КОФЕЙНЕ <ArrowUpRight size={15}/></a></div></section>
+<section className="about" id="about"><Reveal className="about-visual"><div className="about-sun">тихий<span>●</span></div><div className="about-stamp">КОФЕ • ЛЮДИ • МОМЕНТЫ</div></Reveal><Reveal className="about-copy"><div className="eyebrow">НЕМНОГО О НАС</div><h2><PerWordCrossfade text="У каждого дня есть свой ритм."/></h2><p>Мы любим кофе за то, что он собирает людей вместе. За разговоры без спешки, короткие встречи и длинные паузы.</p><p>Тихий — место, в котором можно найти время для себя и тех, кто рядом.</p><SwipeButton href="#visit" firstText="Найти нас" secondText="До встречи" className="dark-button"/></Reveal></section>
 <section className="visit" id="visit"><div><div className="eyebrow light">ЗАХОДИТЕ В ГОСТИ</div><h2><PerWordCrossfade text="Увидимся за кофе."/></h2><p>Приходите за любимым напитком и оставайтесь ещё на минутку.</p><a className="visit-mail" href="mailto:hello@tihiy.example">hello@tihiy.example <ArrowUpRight size={21}/></a></div><div className="visit-mark">т<span>●</span></div></section></main><footer><a className="logo" href="#top">тихий<span>●</span></a><span>КОФЕ В СВОЁМ ТЕМПЕ</span><span>КОНЦЕПТ КОФЕЙНИ · 2026</span><a href="#top">НАВЕРХ ↑</a></footer></>}
 
 createRoot(document.getElementById('root')!).render(<MotionRoot/>);
