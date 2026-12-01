@@ -65,7 +65,7 @@ function DrinkCard({drink, index}: {drink: typeof drinks[number]; index: number}
           transition={{duration: still ? 0 : .18}}>В кофейню <ArrowUpRight size={16}/></motion.a>
       </div>
       <motion.div className="drink-scene" animate={{scale: active ? 1.018 : 1, y: active ? -3 : 0, rotate: active ? -.6 : 0}} transition={transition}>
-        <Suspense fallback={<span className="loading-scene">Готовим напиток…</span>}><Scene kind={drink.id}/></Suspense>
+        <Suspense fallback={<span className="loading-scene">Готовим напиток…</span>}><Scene kind={drink.id} active={active}/></Suspense>
       </motion.div>
       <div className="drink-info"><motion.h3 animate={{y:active?-2:0}} transition={transition}>{drink.name}</motion.h3><p>{drink.desc}</p></div>
     </motion.article>
