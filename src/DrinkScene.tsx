@@ -42,6 +42,9 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
  },[canvas,reduced,active,idleMotion,steamMotion,invalidate]);
  useEffect(() => {
    if (!hasPour || reduced) { pour.set(1); invalidate(); return; }
+   // Restart the pour on an intentional card interaction so the current
+   // liquid sequence is visible instead of leaving the card in its settled state.
+   // The hero scene remains a one-shot sequence because it has no active state.
    pour.set(0);
    const remove= pour.on('change',invalidate);
    let playback: ReturnType<typeof animate> | undefined;
@@ -52,7 +55,7 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
    }, { threshold: .2 });
    observer.observe(canvas);
    return () => { observer.disconnect(); playback?.stop(); remove(); };
- }, [canvas, hasPour, reduced, pour, invalidate]);
+ }, [canvas, hasPour, reduced, active, pour, invalidate]);
  const engagement=useSpring(0,{stiffness:110,damping:24});
  const liquidResponse=useSpring(0,{stiffness:70,damping:18});
  useEffect(()=>{engagement.set(active && !reduced?1:0);liquidResponse.set(active && !reduced?1:0);},[active,reduced,engagement,liquidResponse]);
