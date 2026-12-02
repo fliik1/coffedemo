@@ -41,7 +41,17 @@ void main(){
  vec2 cell=fract(p*85.0)-.5;
  float bubble=smoothstep(.15,.23,length(cell))*(1.0-smoothstep(.23,.32,length(cell)));
  cream-=bubble*.035*foam;
- ` : `color+=vec3(.01,.025,.005)*marbling;`}
+ color+=vec3(.09,.047,.016)*foam*uMotion*(.5+.5*sin(p.y*18.0-uTime*2.2));
+ ` : `
+ float wave=sin(r*50.0-uTime*2.8);
+ vec2 powderCell=p*36.0;
+ float seed=hash(floor(powderCell));
+ float speck=1.0-smoothstep(.04,.18,length(fract(powderCell)-.5));
+ float dissolve=.5+.5*sin(seed*6.28+uTime*1.3);
+ color+=vec3(.01,.025,.005)*marbling;
+ color*=1.0-speck*step(.74,seed)*.28*(1.0-uMotion*dissolve);
+ color+=vec3(.016,.03,.009)*wave*uMotion*(1.0-smoothstep(.32,.49,r));
+ `}
  // Advected-looking milk ribbons spread from the same UV point as the 3D stream.
  float angle=atan(impact.y,impact.x);
  float ribbons=.5+.5*sin(angle*3.0+distanceToStream*34.0-uPour*14.0+marbling*3.0);

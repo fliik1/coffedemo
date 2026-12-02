@@ -6,6 +6,11 @@ import * as THREE from 'three';
 import { liquidFragment, liquidVertex } from './drink-shaders';
 import { MotionPaused, MotionPreview } from './motion-context';
 type Drink = 'cappuccino' | 'latte' | 'matcha';
+const gesture = {
+ cappuccino: { lift: .13, yaw: .025, steam: 4.2 },
+ latte: { lift: .045, yaw: .14, steam: 7.5 },
+ matcha: { lift: .025, yaw: .018, steam: 4 }
+};
 function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, progress}: {kind?:Drink; active?:boolean; reduced?:boolean; mobile?:boolean; progress?:MotionValue<number>}) {
  const stream=useRef<THREE.Mesh>(null!); const group=useRef<THREE.Group>(null!); const foam=useRef<THREE.Mesh>(null!); const material=useRef<THREE.ShaderMaterial>(null!);
  const pitcher = useRef<THREE.Group>(null!);
@@ -18,9 +23,11 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
  const invalidate = useThree(state => state.invalidate);
  const idleMotion = useMotionValue(0);
  const steamMotion = useMotionValue(0);
+ const response = gesture[kind];
+ const replay = useRef<() => void>(() => {});
 
  useEffect(() => {
-  if (reduced) return;
+  if (reduced || (!progress && !active)) return;
   let playback: ReturnType<typeof animate>[] = [];
   let unsubscribe: (()=>void)[] = [];
   const stop = () => {
@@ -30,32 +37,40 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
   const observer = new IntersectionObserver(([entry]) => {
    if (entry.isIntersecting && playback.length === 0) {
     idleMotion.set(0); steamMotion.set(0);
-    unsubscribe=[idleMotion.on('change',invalidate),steamMotion.on('change',invalidate)];
+    unsubscribe=[idleMotion.on('change',()=>invalidate()),steamMotion.on('change',()=>invalidate())];
     playback=[
      animate(idleMotion,1,{duration:10,ease:'linear'}),
-     animate(steamMotion,1,{duration:8,ease:'linear'})
+     animate(steamMotion,1,{duration:response.steam,ease:'linear'})
     ];
    } else if (!entry.isIntersecting) stop();
   },{threshold:.12});
   observer.observe(canvas);
   return () => { observer.disconnect(); stop(); };
- },[canvas,reduced,active,idleMotion,steamMotion,invalidate]);
+ },[canvas,reduced,active,progress,response,idleMotion,steamMotion,invalidate]);
  useEffect(() => {
    if (!hasPour || reduced) { pour.set(1); invalidate(); return; }
    // Restart the pour on an intentional card interaction so the current
    // liquid sequence is visible instead of leaving the card in its settled state.
    // The hero scene remains a one-shot sequence because it has no active state.
    pour.set(0);
-   const remove= pour.on('change',invalidate);
+   const remove= pour.on('change',()=>invalidate());
    let playback: ReturnType<typeof animate> | undefined;
+   replay.current = () => {
+     playback?.stop();
+     pour.set(0);
+     playback = animate(pour, 1, { duration: 5.2, ease: 'linear' });
+   };
    const observer = new IntersectionObserver(([entry]) => {
      if (!entry.isIntersecting) { playback?.pause(); return; }
      if(playback) playback.play();
      else playback = animate(pour, 1, { duration: 6.8, ease: 'linear' });
    }, { threshold: .2 });
    observer.observe(canvas);
-   return () => { observer.disconnect(); playback?.stop(); remove(); };
- }, [canvas, hasPour, reduced, active, pour, invalidate]);
+   return () => { replay.current = () => {}; observer.disconnect(); playback?.stop(); remove(); };
+ }, [canvas, hasPour, reduced, pour, invalidate]);
+ useEffect(() => {
+   if (active && !reduced && kind === 'latte') replay.current();
+ }, [active, reduced, kind]);
  const engagement=useSpring(0,{stiffness:110,damping:24});
  const liquidResponse=useSpring(0,{stiffness:70,damping:18});
  useEffect(()=>{engagement.set(active && !reduced?1:0);liquidResponse.set(active && !reduced?1:0);},[active,reduced,engagement,liquidResponse]);
@@ -100,9 +115,9 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
   }
   // Motion springs the interaction value; R3F applies it without React renders.
   // Keep the cup completely settled at rest, and only lean toward the pointer while engaged.
-  group.current.position.y=lift*(mobile?.035:.12);
+  group.current.position.y=lift*response.lift;
   group.current.scale.setScalar(1+lift*.018);
-  const pointerYaw = !mobile && lift > .01 ? state.pointer.x * .11 : 0;
+  const pointerYaw = !mobile && lift > .01 ? state.pointer.x * response.yaw : 0;
   const pointerPitch = !mobile && lift > .01 ? -state.pointer.y * .045 : 0;
   group.current.rotation.y=THREE.MathUtils.damp(group.current.rotation.y,-.2+pointerYaw+lift*.045,5.5,delta);
   group.current.rotation.x=THREE.MathUtils.damp(group.current.rotation.x,.12+pointerPitch-lift*.025,5.5,delta);
@@ -115,7 +130,7 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
     const mesh=wisp as THREE.Mesh<THREE.PlaneGeometry,THREE.ShaderMaterial>;
     mesh.quaternion.copy(group.current.quaternion).invert().multiply(state.camera.quaternion);
     mesh.material.uniforms.uPhase.value=phase*2+index*.31;
-    mesh.material.uniforms.uOpacity.value=Math.sin(phase*Math.PI)*.3;
+    mesh.material.uniforms.uOpacity.value=Math.sin(phase*Math.PI)*.32*(progress ? 1 : lift);
    });
   }
  });
@@ -144,7 +159,7 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
 
   </group>
   <mesh position={[1.02,.02,0]} rotation={[0,0,-Math.PI/2]} scale={[1,.85,1]} castShadow><torusGeometry args={[.46,.105,mobile?12:24,48,Math.PI]}/><meshPhysicalMaterial color={ceramic} roughness={.27} metalness={0} clearcoat={.38} clearcoatRoughness={.24}/></mesh>
-  {!reduced && <group ref={steam}>
+  {!reduced && kind !== 'matcha' && <group ref={steam}>
    {Array.from({length:mobile?2:3},(_,index)=><mesh key={index} position={[(index-1)*.22,1.18,.08]}>
     <planeGeometry args={[.55,1.05]}/>
     <shaderMaterial transparent depthWrite={false} uniforms={{uPhase:{value:0},uOpacity:{value:0}}}
