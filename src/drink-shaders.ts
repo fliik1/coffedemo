@@ -10,6 +10,7 @@ uniform float uTime;
 uniform float uMotion;
 uniform float uPour;
 uniform float uSequence;
+uniform float uDetail;
 uniform vec3 uColor;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
@@ -23,8 +24,8 @@ void main(){
  float ripple=sin(distanceToStream*65.0-uPour*95.0)*.004*(flow+settle*.35)*(1.0-smoothstep(.28,.48,r));
  ripple+=sin(r*42.0-uTime*2.0)*.002*uMotion*(1.0-smoothstep(.25,.49,r));
  p+=vec2(ripple,-ripple);
- float grain=noise(p*95.0)*.018;
- float marbling=noise(p*9.0+noise(p*18.0))-.5;
+ float grain=noise(p*(48.0*uDetail))*.014;
+ float marbling=noise(p*9.0+noise(p*18.0*uDetail))-.5;
  vec3 color=uColor*(.91+marbling*.13+grain);
  float milk=smoothstep(.18,.8,uPour);
  color=mix(color,mix(vec3(.095,.035,.014),color,milk),uSequence);
@@ -33,12 +34,12 @@ void main(){
  vec2 h=p*3.1; h.y+=.08;
  float q=dot(h,h)-.27;
  float heart=q*q*q-h.x*h.x*h.y*h.y*h.y;
- cream=1.0-smoothstep(-.002,.003,heart);
- cream*=.9+.08*noise(p*35.0);
+ cream=1.0-smoothstep(-fwidth(heart)*1.25,fwidth(heart)*1.25,heart);
+ cream*=.9+.08*noise(p*25.0*uDetail);
  ` : kind === 'cappuccino' ? `
  float foam=1.0-smoothstep(.29,.44,r+marbling*.035);
  cream=foam*.8;
- vec2 cell=fract(p*85.0)-.5;
+ vec2 cell=fract(p*(46.0*uDetail))-.5;
  float bubble=smoothstep(.15,.23,length(cell))*(1.0-smoothstep(.23,.32,length(cell)));
  cream-=bubble*.035*foam;
  color+=vec3(.09,.047,.016)*foam*uMotion*(.5+.5*sin(p.y*18.0-uTime*2.2));
@@ -60,7 +61,8 @@ void main(){
  float swirls=smoothstep(.38,.85,ribbons)*spread*mixing*.65;
  vec2 finalH=p*3.1; finalH.y+=.08;
  float finalQ=dot(finalH,finalH)-.27;
- float finalHeart=1.0-smoothstep(-.002,.003,finalQ*finalQ*finalQ-finalH.x*finalH.x*finalH.y*finalH.y*finalH.y);
+ float heartField=finalQ*finalQ*finalQ-finalH.x*finalH.x*finalH.y*finalH.y*finalH.y;
+ float finalHeart=1.0-smoothstep(-fwidth(heartField)*1.25,fwidth(heartField)*1.25,heartField);
  float finish=smoothstep(.57,.91,uPour);
  cream=mix(cream,max(swirls,finalHeart*finish*.94),uSequence);
  color=mix(color,vec3(.93,.84,.69),cream);

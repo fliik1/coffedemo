@@ -83,7 +83,7 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
   new THREE.Vector2(.93,.57),new THREE.Vector2(.85,.08),new THREE.Vector2(.65,-.53),
   new THREE.Vector2(.52,-.61),new THREE.Vector2(.03,-.61)
  ],[]);
- const uniforms=useMemo(()=>({uTime:{value:0},uPour:{value:reduced || !hasPour ? 1 : 0},uSequence:{value:hasPour ? 1 : 0},uColor:{value:new THREE.Color(kind==='matcha'?'#78965f':kind==='latte'?'#d1a878':'#bd8a5e')},uMotion:{value:reduced?0:1}}),[kind,reduced,hasPour]);
+ const uniforms=useMemo(()=>({uTime:{value:0},uPour:{value:reduced || !hasPour ? 1 : 0},uSequence:{value:hasPour ? 1 : 0},uColor:{value:new THREE.Color(kind==='matcha'?'#78965f':kind==='latte'?'#d1a878':'#bd8a5e')},uMotion:{value:reduced?0:1},uDetail:{value:mobile?.72:1}}),[kind,reduced,hasPour,mobile]);
  useFrame((state,delta)=>{
   if(!group.current)return;
   const t=reduced?0:state.clock.elapsedTime;
@@ -145,14 +145,14 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
     <mesh ref={stream} visible={false}><cylinderGeometry args={[.032,.021,1,10]}/><meshStandardMaterial color="#fff2dc" roughness={.31}/></mesh>
     {!mobile && <group ref={splash}>{[0,1,2,3].map(i=><mesh key={i}><sphereGeometry args={[.023,8,6]}/><meshStandardMaterial color="#fff1db"/></mesh>)}</group>}
   </>}
-  <mesh position={[0,-.83,0]} scale={[1,.085,1]} castShadow receiveShadow><sphereGeometry args={[1.48,mobile?32:64,16]}/><meshPhysicalMaterial color={ceramic} roughness={.27} metalness={0} clearcoat={.38} clearcoatRoughness={.25}/></mesh>
+  <mesh position={[0,-.83,0]} scale={[1,.085,1]} castShadow receiveShadow><sphereGeometry args={[1.48,mobile?48:64,16]}/><meshPhysicalMaterial color={ceramic} roughness={.34} metalness={0} clearcoat={.24} clearcoatRoughness={.32}/></mesh>
   <mesh position={[0,-.75,0]} rotation={[-Math.PI/2,0,0]} castShadow><torusGeometry args={[1.32,.035,12,64]}/><meshPhysicalMaterial color={ceramic} roughness={.2} clearcoat={.68} clearcoatRoughness={.18}/></mesh>
-  <mesh castShadow receiveShadow><latheGeometry args={[profile,mobile?48:96]}/><meshPhysicalMaterial color={ceramic} roughness={.26} metalness={0} clearcoat={.4} clearcoatRoughness={.24} side={THREE.DoubleSide}/></mesh>
+  <mesh castShadow receiveShadow><latheGeometry args={[profile,mobile?64:96]}/><meshPhysicalMaterial color={ceramic} roughness={.32} metalness={0} clearcoat={.28} clearcoatRoughness={.3} side={THREE.DoubleSide}/></mesh>
   <group ref={surface} key={String(reduced)}>
-  <mesh position={[0,.635,0]} receiveShadow><cylinderGeometry args={[.86,.86,.06,mobile?32:64]}/><meshStandardMaterial color={liquid} roughness={.24} metalness={.02}/></mesh>
+  <mesh position={[0,.635,0]} receiveShadow><cylinderGeometry args={[.86,.86,.06,mobile?48:64]}/><meshStandardMaterial color={liquid} roughness={.3} metalness={0}/></mesh>
   <mesh position={[0,.687,0]} rotation={[-Math.PI/2,0,0]}><torusGeometry args={[.91,.026,10,64]}/><meshPhysicalMaterial color={ceramic} roughness={.2} clearcoat={.7} clearcoatRoughness={.18}/></mesh>
   <mesh ref={foam} position={[0,.69,0]} rotation={[-Math.PI/2,0,0]}>
-    <circleGeometry args={[.82,mobile?32:64]}/>
+    <circleGeometry args={[.82,mobile?48:64]}/>
     <shaderMaterial ref={material} uniforms={uniforms} vertexShader={liquidVertex} fragmentShader={liquidFragment(kind)}/>
   </mesh>
 
@@ -175,4 +175,28 @@ function Cup({kind='cappuccino', active=false, reduced=false, mobile=false, prog
 
  </group>
 }
- export default function Scene({kind='cappuccino', active=false, hero=false, progress}: {kind?:Drink;active?:boolean;hero?:boolean;progress?:MotionValue<number>}) { const systemReduced=useReducedMotion(); const paused=useContext(MotionPaused); const preview=useContext(MotionPreview); const reduced=(!!systemReduced && !preview) || paused; const [settling,setSettling]=useState(false); useEffect(()=>{setSettling(true); const timer=setTimeout(()=>setSettling(false),1000); return ()=>clearTimeout(timer);},[active]); const [mobile,setMobile]=useState(false); useEffect(()=>{const q=window.matchMedia('(max-width: 800px)'); const update=()=>setMobile(q.matches); update(); q.addEventListener('change',update); return ()=>q.removeEventListener('change',update);},[]); return <Canvas shadows dpr={mobile?[1,2]:[1,1.5]} frameloop={reduced || (!active && !settling)?'demand':'always'} camera={{position:[0,3.8,6.6],fov:35}} gl={{alpha:true,antialias:true}} aria-hidden="true"><ambientLight intensity={1.25}/><directionalLight castShadow position={[3,7,5]} intensity={3.2} color="#fff1dc" shadow-mapSize={[1024,1024]}/><pointLight position={[-3,2,2]} intensity={1.4} distance={8} color={kind==='matcha'?'#c9e5a8':'#ffd5a1'}/><pointLight position={[2,1,-2]} intensity={.8} distance={7} color="#fff8ed"/><Suspense fallback={null}><Cup kind={kind} active={active} reduced={reduced} mobile={mobile} progress={progress}/></Suspense>{!mobile && <ContactShadows position={[0,-1.02,0]} opacity={.32} scale={3.4} blur={2.8} far={2.2} color="#281810"/>}{hero && <ambientLight intensity={.4}/>}</Canvas> }
+export default function Scene({kind='cappuccino', active=false, hero=false, progress}: {kind?:Drink;active?:boolean;hero?:boolean;progress?:MotionValue<number>}) {
+ const systemReduced=useReducedMotion(); const paused=useContext(MotionPaused); const preview=useContext(MotionPreview);
+ const reduced=(!!systemReduced && !preview) || paused;
+ const [settling,setSettling]=useState(false);
+ useEffect(()=>{setSettling(true); const timer=setTimeout(()=>setSettling(false),1000); return ()=>clearTimeout(timer);},[active]);
+ const [mobile,setMobile]=useState(false);
+ useEffect(()=>{const q=window.matchMedia('(max-width: 800px)'); const update=()=>setMobile(q.matches); update(); q.addEventListener('change',update); return ()=>q.removeEventListener('change',update);},[]);
+ return <Canvas shadows="soft" dpr={mobile?[1.35,1.8]:[1,1.6]}
+  frameloop={reduced || (!active && !settling)?'demand':'always'}
+  camera={{position:[0,3.8,6.6],fov:35}} gl={{alpha:true,antialias:true}} aria-hidden="true">
+  <ambientLight intensity={.55}/>
+  <hemisphereLight args={['#fff4e5','#695143',.6]}/>
+  <directionalLight castShadow position={[3,7,5]} intensity={2.25} color="#fff1dc"
+   shadow-mapSize={[mobile?512:1024,mobile?512:1024]} shadow-bias={-.0002} shadow-normalBias={.02}/>
+  <pointLight position={[-3,2,2]} intensity={.75} distance={8} color={kind==='matcha'?'#c9e5a8':'#ffd5a1'}/>
+  <pointLight position={[2,1,-2]} intensity={.5} distance={7} color="#fff8ed"/>
+  <Suspense fallback={null}><Cup kind={kind} active={active} reduced={reduced} mobile={mobile} progress={progress}/></Suspense>
+  {mobile ? <mesh position={[0,-1.015,0]} rotation={[-Math.PI/2,0,0]}>
+    <circleGeometry args={[1.42,48]}/>
+    <shaderMaterial transparent depthWrite={false} vertexShader={liquidVertex}
+     fragmentShader={`varying vec2 vUv; void main(){vec2 p=(vUv-.5)*2.0; float a=(1.0-smoothstep(.35,1.0,length(p)))*.23; gl_FragColor=vec4(.11,.055,.03,a);}`}/>
+   </mesh> : <ContactShadows position={[0,-1.02,0]} opacity={.32} scale={3.4} blur={2.8} far={2.2} color="#281810"/>}
+  {hero && <ambientLight intensity={.2}/>}
+ </Canvas>;
+}

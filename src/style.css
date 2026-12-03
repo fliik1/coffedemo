@@ -53,3 +53,55 @@ html{scroll-padding-top:24px;scrollbar-color:#c68b59 #2e211a}
 .drinks>div{min-width:0}
 .drink-order{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:22px;position:relative;z-index:1}
 @media(min-width:801px){.nav.open{display:none}}
+
+/* A consistent editorial rhythm across the existing sections. */
+:root{--coffee-ink:#2e211a;--coffee-panel:#4a342a;--coffee-cream:#f7f1e8;--coffee-oat:#e8d8c3;--coffee-accent:#d39c6d}
+.hero,.menu-section,.about,.visit{scroll-margin-top:0}
+.section-head{align-items:start;gap:clamp(24px,5vw,80px)}
+.section-head p{margin:12px 0 0;max-width:390px}
+.hero-copy p,.section-head p,.about-copy p,.visit p{line-height:1.75}
+.hero h1,.section-head h2,.about h2,.visit h2{text-wrap:balance}
+.about{background:#e2d0b9}
+.about-visual{background:#b88b69}
+.about-copy{max-width:760px}
+.visit{background:#4a6741}
+.drink{border:1px solid #fff3e514}
+.drink-light{background:linear-gradient(140deg,#fff1dc18,transparent 58%)}
+.nav a,.header-link,.text-link,.menu-foot a,footer a,.visit-mail{transition:color .25s ease,opacity .25s ease,transform .25s ease}
+.nav a:hover,.header-link:hover,.text-link:hover,.menu-foot a:hover,footer a:hover,.visit-mail:hover{opacity:1;color:var(--coffee-accent);transform:translateY(-2px)}
+.swipe,.motion-toggle,.motion-preview,.drink-order{transition:box-shadow .25s ease,background-color .25s ease}
+.swipe:focus-visible,.motion-toggle:focus-visible,.motion-preview:focus-visible,.menu-toggle:focus-visible{outline:3px solid var(--coffee-cream);outline-offset:4px}
+.motion-toggle:hover,.motion-preview:hover{box-shadow:0 6px 24px #170e0940}
+.menu-toggle{min-width:44px;min-height:44px;display:none;place-items:center}
+@media(max-width:800px){.menu-toggle{display:grid}.section-head{display:block}.section-head p{margin-top:22px}.nav.open{z-index:10}.nav.open a{width:100%}.about-copy{max-width:none}}
+@media(max-width:560px){
+  .header{padding-inline:5%}
+  .hero,.menu-section,.visit{padding-inline:5%}
+  .hero{padding-top:112px;padding-bottom:110px}
+  .hero h1{line-height:1.02}
+  .hero-copy p{max-width:34ch}
+  .hero-actions .text-link{min-height:44px}
+  .hero-visual{height:min(84vw,340px)}
+  .drink{height:400px;padding:20px}
+  .drink-scene{inset:30px 0 84px}
+  .drink-info{left:20px;right:20px;bottom:22px}
+  .drink h3{font-size:30px}
+  .about-copy{padding:72px 5%}
+  .visit{padding-block:84px 118px}
+  .motion-toggle,.motion-preview{font-size:11px;padding:10px 13px}
+  .motion-preview{bottom:68px}
+  footer{padding:32px 5% 112px}
+}
+@media(prefers-reduced-motion:reduce){.nav a,.header-link,.text-link,.menu-foot a,footer a,.visit-mail,.swipe,.motion-toggle,.motion-preview,.drink-order{transition:none!important;transform:none!important}}
+
+/* Small screens keep motion controls below the content instead of over the cups. */
+@media(max-width:800px){
+  .header .header-link{display:none}
+  .motion-toggle,.motion-preview{position:static;margin:0 0 16px 5%;vertical-align:middle}
+  .motion-preview{margin-left:10px}
+  footer{padding-bottom:36px}
+}
+@media(max-width:480px){
+  .motion-toggle,.motion-preview{font-size:11px;min-height:44px;padding-inline:12px}
+  .motion-toggle{margin-left:8px}
+}
