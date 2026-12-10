@@ -105,3 +105,9 @@ html{scroll-padding-top:24px;scrollbar-color:#c68b59 #2e211a}
   .motion-toggle,.motion-preview{font-size:11px;min-height:44px;padding-inline:12px}
   .motion-toggle{margin-left:8px}
 }
+
+.portfolio-return{position:absolute;top:104px;left:clamp(16px,5vw,40px);z-index:6;display:inline-flex;min-width:208px;min-height:44px;align-items:center;justify-content:center;gap:9px;padding:0 16px;border:0;border-radius:8px;background:#83adff;color:#123153;font-size:12px;font-weight:700;line-height:1.2;text-align:center;text-decoration:none;box-shadow:0 4px 14px rgba(23,16,11,.16)}
+.portfolio-return svg{width:17px;height:17px;flex:none}
+.portfolio-return:hover{background:#74a1f2;color:#123153}
+.portfolio-return:focus-visible{outline:3px solid #f7f1e8;outline-offset:3px}
+@media(max-width:800px){.portfolio-return{top:88px}}
